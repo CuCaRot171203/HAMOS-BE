@@ -1,0 +1,76 @@
+[
+  {
+    "id": "form",
+    "position": 1,
+    "artwork": "form",
+    "featured": true,
+    "technologies": [
+      "React",
+      "TypeScript",
+      "CSS"
+    ],
+    "translations": {
+      "vi": {
+        "title": "Devfolio Engine",
+        "category": "Portfolio tương tác / React & WebGL",
+        "description": "Concept portfolio dành cho developer, kết hợp component React, cảnh WebGL và một hệ thống giao diện có thể mở rộng.",
+        "scope": "Cấu trúc frontend, thử nghiệm tương tác Three.js và nguyên mẫu trang giới thiệu dự án."
+      },
+      "en": {
+        "title": "Devfolio Engine",
+        "category": "Interactive portfolio / React & WebGL",
+        "description": "A developer portfolio concept combining React components, a WebGL scene and an extensible interface system.",
+        "scope": "Frontend architecture, Three.js interaction explorations and a project showcase prototype."
+      }
+    }
+  },
+  {
+    "id": "matcha",
+    "position": 2,
+    "artwork": "matcha",
+    "featured": false,
+    "technologies": [
+      "React",
+      "TypeScript",
+      "REST API"
+    ],
+    "translations": {
+      "vi": {
+        "title": "API Observatory",
+        "category": "Giao diện công cụ phát triển",
+        "description": "Concept giao diện để khám phá API: danh sách endpoint, cấu trúc JSON và luồng request/response rõ ràng trong cùng một workspace.",
+        "scope": "Nguyên mẫu frontend cho API explorer với dữ liệu minh họa; chưa kết nối API thật hoặc triển khai backend."
+      },
+      "en": {
+        "title": "API Observatory",
+        "category": "Developer tool interface",
+        "description": "An API explorer interface concept with endpoint navigation, structured JSON and a clear request/response workflow in one workspace.",
+        "scope": "Frontend API explorer prototype with illustrative data; no live API connection or backend implementation."
+      }
+    }
+  },
+  {
+    "id": "orbit",
+    "position": 3,
+    "artwork": "orbit",
+    "featured": false,
+    "technologies": [
+      "React",
+      "TypeScript"
+    ],
+    "translations": {
+      "vi": {
+        "title": "Orbit Workspace",
+        "category": "Giao diện sản phẩm số",
+        "description": "Khám phá cách tổ chức một không gian làm việc số với điều hướng rõ ràng, thông tin dễ quét và các trạng thái giao diện nhất quán.",
+        "scope": "Thiết kế hệ thống component và prototype giao diện quản lý công việc; chưa triển khai backend."
+      },
+      "en": {
+        "title": "Orbit Workspace",
+        "category": "Digital product interface",
+        "description": "An exploration of a digital workspace with clear navigation, scannable information and consistent interface states.",
+        "scope": "Component system design and a task management interface prototype; no backend implementation."
+      }
+    }
+  }
+]
