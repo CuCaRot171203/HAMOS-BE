@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { decryptSecret, encryptSecret } from '../security.js'
+import { decryptSecret, encryptSecret, newToken } from '../security.js'
 import { validRecord } from '../workspace.js'
-import { calculatePnl, parseAssetPayload, parseCampaignPayload, parseChannelPayload } from '../mmo.js'
+import { calculatePnl, mmoRouter, parseAssetPayload, parseCampaignPayload, parseChannelPayload } from '../mmo.js'
+import { createMockPool, startTestServer } from './mockPool.js'
 
 test('AES-256-GCM secret encryption roundtrips and rejects tampered payload', () => {
   const secret = 'socks5://user:pass@127.0.0.1:1080'
@@ -52,4 +53,65 @@ test('calculatePnl computes summary, per-channel and per-campaign ROI accurately
   assert.deepEqual(dec.summary, { income: 500000, expense: 200000, net: 300000, roiPercent: 150, count: 2 })
   assert.equal(dec.byChannel[ch1].net, 300000)
   assert.equal(dec.byCampaign[cp1].roiPercent, 150)
+})
+
+test('HTTP automation: /api/mmo enforces session auth, CRUD, secret encryption/reveal, isolation and P&L', async () => {
+  const token1 = newToken()
+  const token2 = newToken()
+  const pool = createMockPool({ sessions: [[token1, 'user-1'], [token2, 'user-2']] })
+  const srv = await startTestServer('/api/mmo', mmoRouter(pool))
+  try {
+    // 1. Unauthenticated request -> 401
+    const unauth = await srv.request(`${srv.baseUrl}/api/mmo/channels`)
+    assert.equal(unauth.status, 401)
+
+    const headers1 = { 'Content-Type': 'application/json', Cookie: `hamos_session=${token1}` }
+    const headers2 = { 'Content-Type': 'application/json', Cookie: `hamos_session=${token2}` }
+
+    // 2. Create channel & campaign
+    const chRes = await srv.request(`${srv.baseUrl}/api/mmo/channels`, {
+      method: 'POST', headers: headers1,
+      body: JSON.stringify({ name: 'TikTok AI', platform: 'tiktok', handle: '@ai', niche: 'AI', followers: 5000 }),
+    })
+    assert.equal(chRes.status, 201)
+    const channel = await chRes.json()
+
+    const cpRes = await srv.request(`${srv.baseUrl}/api/mmo/campaigns`, {
+      method: 'POST', headers: headers1,
+      body: JSON.stringify({ name: 'Shopee 12.12', type: 'affiliate', status: 'running', budgetVnd: 100000, targetRevenueVnd: 500000 }),
+    })
+    assert.equal(cpRes.status, 201)
+    const campaign = await cpRes.json()
+
+    // 3. Create asset with secret -> list hides plaintext -> reveal decrypts
+    const asRes = await srv.request(`${srv.baseUrl}/api/mmo/assets`, {
+      method: 'POST', headers: headers1,
+      body: JSON.stringify({ label: 'Proxy US', kind: 'proxy', channelId: channel.id, publicMeta: { url: '1.2.3.4:8080' }, secret: 'user:secretpass' }),
+    })
+    assert.equal(asRes.status, 201)
+    const asset = await asRes.json()
+    assert.equal(asset.hasSecret, true)
+    assert.equal('secret' in asset, false)
+
+    const revealRes = await srv.request(`${srv.baseUrl}/api/mmo/assets/${asset.id}/secret`, { headers: { Cookie: `hamos_session=${token1}` } })
+    assert.equal(revealRes.status, 200)
+    assert.equal((await revealRes.json()).secret, 'user:secretpass')
+
+    // 4. Cross-user isolation -> 404
+    const crossRes = await srv.request(`${srv.baseUrl}/api/mmo/channels/${channel.id}`, {
+      method: 'DELETE', headers: headers2,
+    })
+    assert.equal(crossRes.status, 404)
+
+    // 5. P&L calculation from linked transactions
+    pool.store.personal_records.set('tx-1', { user_id: 'user-1', kind: 'transactions', content: { type: 'expense', amount: 100000, date: '2026-12-01', channelId: channel.id, campaignId: campaign.id } })
+    pool.store.personal_records.set('tx-2', { user_id: 'user-1', kind: 'transactions', content: { type: 'income', amount: 350000, date: '2026-12-05', channelId: channel.id, campaignId: campaign.id } })
+    const pnlRes = await srv.request(`${srv.baseUrl}/api/mmo/pnl?month=2026-12`, { headers: { Cookie: `hamos_session=${token1}` } })
+    assert.equal(pnlRes.status, 200)
+    const pnl = await pnlRes.json()
+    assert.equal(pnl.summary.net, 250000)
+    assert.equal(pnl.byCampaign[campaign.id].roiPercent, 250)
+  } finally {
+    await srv.close()
+  }
 })

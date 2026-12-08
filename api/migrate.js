@@ -84,6 +84,88 @@ try {
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
       FOREIGN KEY (channel_id) REFERENCES mmo_channels(id) ON DELETE SET NULL
     ) ENGINE=InnoDB`)
+    await db.query(`CREATE TABLE IF NOT EXISTS content_items (
+      id char(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+      user_id char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+      channel_id char(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+      campaign_id char(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+      title varchar(200) NOT NULL,
+      hook varchar(500) NOT NULL DEFAULT '',
+      script text NOT NULL,
+      source_url varchar(1000) NOT NULL DEFAULT '',
+      output_url varchar(1000) NOT NULL DEFAULT '',
+      stage enum('idea', 'sourcing', 'editing', 'scheduled', 'published') NOT NULL DEFAULT 'idea',
+      priority enum('low', 'medium', 'high') NOT NULL DEFAULT 'medium',
+      scheduled_at varchar(30) NOT NULL DEFAULT '',
+      published_url varchar(1000) NOT NULL DEFAULT '',
+      tags json NOT NULL,
+      created_at timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+      updated_at timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+      INDEX idx_content_user_stage (user_id, stage, created_at),
+      INDEX idx_content_schedule (user_id, scheduled_at),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY (channel_id) REFERENCES mmo_channels(id) ON DELETE SET NULL,
+      FOREIGN KEY (campaign_id) REFERENCES mmo_campaigns(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB`)
+    await db.query(`CREATE TABLE IF NOT EXISTS video_presets (
+      id char(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+      user_id char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+      name varchar(120) NOT NULL,
+      options json NOT NULL,
+      created_at timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+      updated_at timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+      INDEX idx_video_presets_user (user_id, created_at),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB`)
+    await db.query(`CREATE TABLE IF NOT EXISTS video_jobs (
+      id char(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+      user_id char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+      content_item_id char(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+      preset_id char(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+      source_url varchar(1000) NOT NULL,
+      options json NOT NULL,
+      status enum('queued', 'downloading', 'processing', 'done', 'failed', 'canceled', 'expired') NOT NULL DEFAULT 'queued',
+      progress tinyint unsigned NOT NULL DEFAULT 0,
+      attempts tinyint unsigned NOT NULL DEFAULT 0,
+      max_attempts tinyint unsigned NOT NULL DEFAULT 2,
+      output_path varchar(500) NOT NULL DEFAULT '',
+      output_meta json NOT NULL,
+      error_message varchar(1000) NOT NULL DEFAULT '',
+      expires_at timestamp(3) NULL,
+      created_at timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+      updated_at timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+      INDEX idx_video_jobs_user (user_id, created_at),
+      INDEX idx_video_jobs_queue (status, updated_at),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY (content_item_id) REFERENCES content_items(id) ON DELETE SET NULL,
+      FOREIGN KEY (preset_id) REFERENCES video_presets(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB`)
+    await db.query(`CREATE TABLE IF NOT EXISTS automation_rules (
+      id char(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+      user_id char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+      name varchar(160) NOT NULL,
+      enabled tinyint(1) NOT NULL DEFAULT 1,
+      trigger_type enum('rss_feed', 'schedule', 'video_job_done', 'webhook') NOT NULL,
+      trigger_config json NOT NULL,
+      action_type enum('create_video_job', 'create_content_card', 'create_task', 'notify_telegram', 'notify_discord') NOT NULL,
+      action_config json NOT NULL,
+      last_run_at timestamp(3) NULL,
+      created_at timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+      updated_at timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+      INDEX idx_automation_user (user_id, enabled, created_at),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB`)
+    await db.query(`CREATE TABLE IF NOT EXISTS automation_logs (
+      id char(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+      rule_id char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+      user_id char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+      status enum('success', 'error') NOT NULL,
+      summary varchar(1000) NOT NULL,
+      created_at timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+      INDEX idx_automation_logs_user (user_id, created_at),
+      FOREIGN KEY (rule_id) REFERENCES automation_rules(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB`)
     await db.beginTransaction()
     const [applied] = await db.query('SELECT 1 FROM hamos_migrations WHERE version = 1')
     if (!applied.length) {

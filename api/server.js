@@ -4,6 +4,10 @@ import express from 'express'
 import { pool } from './db.js'
 import { workspaceRouter } from './workspace.js'
 import { mmoRouter } from './mmo.js'
+import { contentRouter } from './content.js'
+import { videoRouter } from './video.js'
+import { startVideoWorker } from './videoWorker.js'
+import { automationRouter, startAutomationScheduler } from './automation.js'
 import { fileURLToPath } from 'node:url'
 
 export const app = express()
@@ -44,7 +48,13 @@ const json = express.json({ limit: '32kb' })
 app.disable('x-powered-by')
 app.use(cors({ credentials: true, origin: (origin, done) => done(null, Boolean(origin && origins.includes(origin))) }))
 app.get('/health', (_req, res) => res.json({ status: 'ok' }))
+const isMain = process.argv[1] === fileURLToPath(import.meta.url)
+const videoWorker = isMain ? startVideoWorker(pool) : { notify: () => {} }
+if (isMain) startAutomationScheduler(pool, videoWorker)
 app.use('/api/mmo', mmoRouter(pool))
+app.use('/api/content', contentRouter(pool))
+app.use('/api/video', videoRouter(pool, videoWorker))
+app.use('/api/automation', automationRouter(pool, videoWorker))
 app.use('/api', workspaceRouter(pool))
 
 app.get('/api/projects', async (_req, res) => {
